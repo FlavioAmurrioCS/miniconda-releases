@@ -1,0 +1,53 @@
+name: Build and deploy Miniconda releases page
+
+on:
+  # Daily refresh. GitHub Actions cron is always UTC.
+  # 0 7 * * *  == 07:00 UTC. Adjust the hour for your timezone:
+    # 07:00 US Eastern -> "0 11 * * *" (EDT) / "0 12 * * *" (EST)
+  #   07:00 US Pacific -> "0 14 * * *" (PDT) / "0 15 * * *" (PST)
+  schedule:
+    - cron: "0 12 * * *"
+  # Allow manual runs from the Actions tab.
+  workflow_dispatch:
+  # Rebuild on changes to the page template or build script.
+  push:
+    branches: [main]
+    paths:
+      - "site/index.html"
+      - "scripts/build.py"
+      - ".github/workflows/pages.yml"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Let a running deploy finish; only keep the latest queued run.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build-deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Build data.json
+        run: python3 scripts/build.py
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
