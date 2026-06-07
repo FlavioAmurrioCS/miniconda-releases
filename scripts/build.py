@@ -86,6 +86,11 @@ def parse_size(text: str) -> int | None:
         return None
 
 
+def version_key(version: str) -> list[int]:
+    """Sortable key for a conda version, e.g. '26.3.2-2' -> [26, 3, 2, 2]."""
+    return [int(n) for n in re.findall(r"\d+", version or "")]
+
+
 def decode_filename(name: str) -> dict | None:
     """Decode a Miniconda installer filename into structured fields."""
     m = FILENAME_RE.match(name)
@@ -144,10 +149,21 @@ def build() -> dict:
         )
 
     files.sort(key=lambda f: f["modified"], reverse=True)
+
+    # Resolve the newest conda release so clients don't have to parse versions.
+    versioned = [f for f in files if f["conda"]]
+    latest_conda = (
+        max(versioned, key=lambda f: version_key(f["conda"]))["conda"]
+        if versioned
+        else None
+    )
+    latest_files = [f for f in files if f["conda"] == latest_conda] if latest_conda else []
+
     return {
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source": INDEX_URL,
         "count": len(files),
+        "latest": {"conda": latest_conda, "files": latest_files},
         "files": files,
     }
 
